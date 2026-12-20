@@ -1,0 +1,8 @@
+.pio/
+.vscode/
+.cache/
+compile_commands.json
+include/secrets.h
+**/secrets.h
+log.txt
+.clangd
