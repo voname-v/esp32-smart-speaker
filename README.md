@@ -1,6 +1,9 @@
 # ESP32 Smart Speaker
 
-Custom portable Bluetooth smart speaker built around a dual-MCU architecture (**ESP32-WROVER-IE** + **ESP32-C3 SuperMini**) with real-time synchronized lyrics, adaptive 3-band EQ, touchscreen UI, and bass-reactive ambient lighting.
+Custom Bluetooth smart speaker built around a dual-MCU architecture (**ESP32-WROVER-IE** + **ESP32-C3 SuperMini**) with real-time synchronized lyrics, adaptive 3-band EQ, touchscreen UI, and bass-reactive ambient lighting.
+
+> [!NOTE]
+> **Power Design:** This speaker is **externally powered (no battery)** via a USB-PD trigger (up to 15V, with automatic fallback to 12V on PSUs without 15V support). Battery protection/charging logic is **not** implemented in firmware.
 
 ## Architecture
 
@@ -11,13 +14,22 @@ Custom portable Bluetooth smart speaker built around a dual-MCU architecture (**
 
 - **Bluetooth Audio Pipeline:** A2DP sink with `arduino-audio-tools`, 3-band equalizer, adaptive loudness EQ based on volume level, and Xtreme gain mode (voltage-guarded).
 - **Touchscreen UI (ST7789V + XPT2046):**
-  - **Lyrics Screen:** Smooth exponential-decay scrolling synced lyrics with UTF-8 word wrapping and header playback timer.
-  - **Control Panel:** Marquee track title/artist, play/pause/prev/next controls, volume adjustment, battery voltage, bass EQ readout, and uptime.
-  - **Settings:** Persistent NVS toggles (`Preferences`) for brightness, adaptive EQ, auto-reconnect, ambient LEDs, and Xtreme mode.
+  - **Main Screen:** Unified player view featuring a scrolling `Artist - Title` header, smooth exponential-decay synced lyrics, playback timer, volume bar, and a combined transport/volume control dock (`-`, `Prev`, `Play/Pause`, `Next`, `+`).
+  - **Settings:** Persistent NVS toggles (`Preferences`) for brightness, adaptive EQ, auto-reconnect, ambient LEDs, and Xtreme mode, plus live power supply voltage (`INA219`) and bass EQ telemetry.
 - **Ambient Lighting:** 6-LED WS2812B strip driven by a decimated two-stage low-pass filter (~120 Hz) isolating bass energy from the PCM stream.
 - **UART Lyrics Protocol:** Lightweight line-based link between WROVER and C3 (`T:`, `A:`, `D:`, `LREQ:` / `LSTART:`, `LLINE:`, `LEND:`, `LNONE:`, `LERR:`).
 
 ## Hardware & Pinout
+
+### Power, Audio & Enclosure
+
+- **Power Supply:** USB-PD trigger up to **15V** (automatically falls back to **12V** if the power supply does not support 15V). No battery is used and no battery protection is implemented in code.
+  - **High-voltage rail (12V/15V):** Feeds the **TPA3110D2** Class-D amplifier directly and is monitored via **INA219**.
+  - **Logic rail (5V):** Stepped down via an **XL6019** DC-DC converter to power the **ESP32-WROVER-IE**, **ESP32-C3 SuperMini**, **PCM5102A** DAC, **ST7789V** display, and **INA219**.
+- **Audio & Acoustics:**
+  - **DAC & Amp:** **PCM5102A** I2S DAC → **TPA3110D2** stereo amplifier.
+  - **Drivers:** Two **3"** full-range speakers (asymmetric/different power ratings) + one **4"** passive radiator.
+- **Enclosure:** 17 mm chipboard (DSP), **43 × 13.5 × 14 cm** (L × D × H).
 
 ### ESP32-WROVER-IE Connections
 
