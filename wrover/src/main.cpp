@@ -77,7 +77,6 @@ struct Marquee
 };
 
 static Marquee title_mq;
-static Marquee artist_mq;
 
 static SemaphoreHandle_t lyrics_mutex = nullptr;
 static LyricLine lyrics_lines[MAX_LYRIC_LINES];
@@ -311,9 +310,7 @@ SemaphoreHandle_t mutex;
 XPT2046_Touchscreen ts(CS_PIN, IRQ_PIN);
 TFT_eSPI tft = TFT_eSPI();
 TFT_eSprite lyrics_spr = TFT_eSprite(&tft);
-TFT_eSprite header_spr = TFT_eSprite(&tft);
 TFT_eSprite title_spr  = TFT_eSprite(&tft);
-TFT_eSprite artist_spr = TFT_eSprite(&tft);
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
 TS_Point p;
@@ -392,6 +389,7 @@ class toggle_button
 
       if(w != 0)
       {
+        tft->setTextSize(size);
         tft->setTextDatum(MC_DATUM);
         tft->drawString(label, x + (w / 2), y + (h / 2));
       }
@@ -554,52 +552,41 @@ class audio_btn
 
     void draw()
     {
-      if(is_pressed)
-      {
-        if(label == "prev")
-        {
-          tft->fillRect(x, y, 6, 40, cyberpunkPink);
-          tft->fillTriangle(x + 26, y, x + 26, y + 40, x + 6, y + 20, cyberpunkPink);
-          tft->fillTriangle(x + 46, y, x + 46, y + 40, x + 26, y + 20, cyberpunkPink);
-        }
+      uint16_t color = is_pressed ? cyberpunkPink : TFT_CYAN;
 
-        if(label == "skip")
-        {
-          tft->fillTriangle(x, y, x, y + 40, x + 20, y + 20, cyberpunkPink);
-          tft->fillTriangle(x + 20, y, x + 20, y + 40, x + 40, y + 20, cyberpunkPink);
-          tft->fillRect(x + 40, y, 6, 40, cyberpunkPink);
-        }
+      if(label == "prev")
+      {
+        tft->fillRoundRect(x, y, 48, 36, 6, TFT_BLACK);
+        tft->drawRoundRect(x, y, 48, 36, 6, is_pressed ? cyberpunkPink : 0x2104);
+        tft->fillRect(x + 11, y + 8, 4, 20, color);
+        tft->fillTriangle(x + 25, y + 8, x + 25, y + 28, x + 15, y + 18, color);
+        tft->fillTriangle(x + 36, y + 8, x + 36, y + 28, x + 26, y + 18, color);
       }
-      else
-      {
-        if(label == "prev")
-        {
-          tft->fillRect(x, y, 6, 40, TFT_CYAN);
-          tft->fillTriangle(x + 26, y, x + 26, y + 40, x + 6, y + 20, TFT_CYAN);
-          tft->fillTriangle(x + 46, y, x + 46, y + 40, x + 26, y + 20, TFT_CYAN);
-        }
 
-        if(label == "skip")
-        {
-          tft->fillTriangle(x, y, x, y + 40, x + 20, y + 20, TFT_CYAN);
-          tft->fillTriangle(x + 20, y, x + 20, y + 40, x + 40, y + 20, TFT_CYAN);
-          tft->fillRect(x + 40, y, 6, 40, TFT_CYAN);
-        }
+      if(label == "skip")
+      {
+        tft->fillRoundRect(x, y, 48, 36, 6, TFT_BLACK);
+        tft->drawRoundRect(x, y, 48, 36, 6, is_pressed ? cyberpunkPink : 0x2104);
+        tft->fillTriangle(x + 12, y + 8, x + 12, y + 28, x + 22, y + 18, color);
+        tft->fillTriangle(x + 23, y + 8, x + 23, y + 28, x + 33, y + 18, color);
+        tft->fillRect(x + 33, y + 8, 4, 20, color);
       }
 
       if(label == "play")
       {
         if(play_draw)
         {
-          tft->fillRect(x, y, 40, 42, TFT_BLACK);
-          tft->fillRect(x + 5, y, 5, 40, TFT_CYAN);
-          tft->fillRect(x + 20, y, 5, 40, TFT_CYAN);
+          tft->fillRoundRect(x, y, 56, 36, 8, TFT_BLACK);
+          tft->drawRoundRect(x, y, 56, 36, 8, TFT_CYAN);
+          tft->fillRect(x + 19, y + 8, 6, 20, TFT_CYAN);
+          tft->fillRect(x + 31, y + 8, 6, 20, TFT_CYAN);
           play_draw = false;
         }
         if(pause_draw)
         {
-          tft->fillRect(x, y, 40, 42, TFT_BLACK);
-          tft->fillTriangle(x, y, x, y + 40, x + 30, y + 20, cyberpunkPink);
+          tft->fillRoundRect(x, y, 56, 36, 8, TFT_BLACK);
+          tft->drawRoundRect(x, y, 56, 36, 8, cyberpunkPink);
+          tft->fillTriangle(x + 20, y + 7, x + 20, y + 29, x + 39, y + 18, cyberpunkPink);
           pause_draw = false;
         }
       }
@@ -612,9 +599,9 @@ class audio_btn
 
         if(touched && !was_touched)
         {
-            if(label == "prev")
+            if(label == "prev" || label == "skip")
             {
-                is_pressed = (x_p >= x && x_p <= x + 46 && y_p >= y && y_p <= y + 40);
+                is_pressed = (x_p >= x && x_p <= x + 48 && y_p >= y && y_p <= y + 36);
             }
 
             if(label == "play")
@@ -622,12 +609,7 @@ class audio_btn
                 using std::clamp;
                 x_p = clamp(static_cast<int>(x_p), 0, 320);
                 //expanded hitbox for easier tapping
-                is_pressed = (x_p >= x - 10 && x_p <= x + 40 && y_p >= y - 10 && y_p <= y + 50);
-            }
-
-            if(label == "skip")
-            {
-                is_pressed = (x_p >= x && x_p <= x + 46 && y_p >= y && y_p <= y + 40);
+                is_pressed = (x_p >= x - 4 && x_p <= x + 60 && y_p >= y - 4 && y_p <= y + 40);
             }
         }
         else
@@ -682,12 +664,11 @@ CustomA2DPSink *a2dp_sink;
 
 enum
 {
-  SCREEN_PANEL,
-  SCREEN_SETTINGS,
-  SCREEN_LYRICS
+  SCREEN_MAIN,
+  SCREEN_SETTINGS
 };
 
-int current_screen = SCREEN_PANEL;
+int current_screen = SCREEN_MAIN;
 
 button *btn_brg;
 button *volume_plus;
@@ -707,8 +688,6 @@ audio_btn *skip;
 static float smooth_leds = 0.0f;
 volatile float instant_bass = 0.0f;
 static bool leds_cleared = false;
-
-volatile unsigned long return_to_lyrics = 0;
 
 //sound effects and runtime state
 static volatile bool sfx_playing = false;
@@ -731,13 +710,9 @@ bool brightness = true;
 String title;
 String artist;
 String title_check = "some";
-String artist_check = "some";
 float fill_volume;
-byte minutesDet = 1;
-byte minutes = 0;
 volatile float voltage = 0.0f;
-float voltage_upd = 0.0f;
-int hours;
+float voltage_upd = -1.0f;
 bool auto_conn = false;
 bool auto_conn_button = false;
 bool auto_play = true;
@@ -769,9 +744,8 @@ void set_audioEQ(float &, float &, float &);
 int translate_x(int16_t &);
 int translate_y(int16_t &);
 void draw_screen(int);
-void panel_screen();
+void main_screen();
 void settings_screen();
-void lyrics_screen();
 void request_lyrics_for_current_track();
 uint32_t get_playback_pos_ms();
 void xtreme_mode();
@@ -1222,28 +1196,15 @@ void update_task(void *pvParameters)
     //allocate sprites in internal sram first, fallback to psram if needed
     title_spr.setColorDepth(8);
     title_spr.setAttribute(PSRAM_ENABLE, false);
-    title_spr.createSprite(240, 26);
+    title_spr.createSprite(248, 20);
     title_spr.setTextWrap(false, false);
-
-    artist_spr.setColorDepth(8);
-    artist_spr.setAttribute(PSRAM_ENABLE, false);
-    artist_spr.createSprite(240, 18);
-    artist_spr.setTextWrap(false, false);
 
     lyrics_spr.setColorDepth(16);
     lyrics_spr.setAttribute(PSRAM_ENABLE, false);
-    if (!lyrics_spr.createSprite(308, 240))
+    if (!lyrics_spr.createSprite(304, 114))
     {
         lyrics_spr.setAttribute(PSRAM_ENABLE, true);
-        lyrics_spr.createSprite(308, 240);
-    }
-
-    header_spr.setColorDepth(8);
-    header_spr.setAttribute(PSRAM_ENABLE, false);
-    if (!header_spr.createSprite(262, 34))
-    {
-        header_spr.setAttribute(PSRAM_ENABLE, true);
-        header_spr.createSprite(262, 34);
+        lyrics_spr.createSprite(304, 114);
     }
 
     ledcAttach(BRIGHTNESS, PWM_FREQ, PWM_RESOLUTION);
@@ -1265,21 +1226,23 @@ void update_task(void *pvParameters)
     ts.setRotation(3);
 
     //ui buttons initialization
-    btn_brg = new button(&tft, &ts, 5, 110, 70, 40, 2, "brg");
-    btn_settings = new button(&tft, &ts, 250, 10, 70, 40, 2, "sett");
-    btn_adp_eq = new toggle_button(&tft, adp_eq, &ts, 5, 60, 76, 40, 2, "adp_eq");
-    btn_xtreme = new toggle_button(&tft, xtreme_md, &ts, 91, 60, 76, 40, 2, "xtreme");
-    auto_con = new toggle_button(&tft, auto_conn_button, &ts, 5, 160, 70, 40, 2, "acon");
-    btn_ambient = new toggle_button(&tft, ambient_toggle, &ts, 85, 110, 76, 40, 2, "ambnt");
-    btn_back = new button(&tft, &ts, 10, 10, 42, 30, 2, "<-");
-    volume_plus = new button(&tft, &ts, 250, 60, 70, 40, 2, "+");
-    volume_minus = new button(&tft, &ts, 250, 110, 70, 40, 2, "-");
+    btn_adp_eq = new toggle_button(&tft, adp_eq, &ts, 8, 56, 96, 42, 2, "ADP EQ");
+    btn_xtreme = new toggle_button(&tft, xtreme_md, &ts, 112, 56, 96, 42, 2, "XTREME");
+    btn_brg = new button(&tft, &ts, 8, 106, 96, 42, 2, "BRIGHT");
+    btn_ambient = new toggle_button(&tft, ambient_toggle, &ts, 112, 106, 96, 42, 2, "AMBIENT");
+    auto_con = new toggle_button(&tft, auto_conn_button, &ts, 8, 156, 96, 42, 2, "AUTOCON");
 
-    prev = new audio_btn(&tft, &ts, 34, 190, "prev");
-    play = new audio_btn(&tft, &ts, 145, 190, "play");
-    skip = new audio_btn(&tft, &ts, 240, 190, "skip");
+    btn_back = new button(&tft, &ts, 8, 8, 44, 32, 2, "<-");
+    btn_settings = new button(&tft, &ts, 264, 6, 48, 38, 2, "SET");
 
-    draw_screen(SCREEN_LYRICS);
+    //unified bottom transport & volume bar
+    volume_minus = new button(&tft, &ts, 16, 193, 48, 36, 2, "-");
+    prev = new audio_btn(&tft, &ts, 74, 193, "prev");
+    play = new audio_btn(&tft, &ts, 132, 193, "play");
+    skip = new audio_btn(&tft, &ts, 198, 193, "skip");
+    volume_plus = new button(&tft, &ts, 256, 193, 48, 36, 2, "+");
+
+    draw_screen(SCREEN_MAIN);
 
     while(1)
     {
@@ -1293,19 +1256,14 @@ void update_task(void *pvParameters)
             touched = false;
         }
 
-        if(current_screen == SCREEN_PANEL)
+        if(current_screen == SCREEN_MAIN)
         {
-            panel_screen();
-            vTaskDelay(5 / portTICK_PERIOD_MS);
+            main_screen();
         }
         else if(current_screen == SCREEN_SETTINGS)
         {
             settings_screen();
             vTaskDelay(5 / portTICK_PERIOD_MS);
-        }
-        else if(current_screen == SCREEN_LYRICS)
-        {
-            lyrics_screen();
         }
     }
 }
@@ -1449,44 +1407,11 @@ void adaptive_eq()
     set_audioEQ(bass_set, mid_set, treble_set);
 }
 
-static bool title_was_touched = false;
 static int lyrics_last_drawn_idx = -2;
-static uint32_t lyrics_last_timer_sec = 0xFFFFFFFF;
-static uint32_t lyrics_header_track_ver = 0;
+static uint32_t main_last_timer_sec = 0xFFFFFFFF;
 static uint32_t lyrics_seen_track_ver = 0;
 static bool lyrics_pending_reload = false;
 static unsigned long lyrics_pending_reload_at = 0;
-
-//copy up to max_chars utf-8 codepoints without splitting multi-byte chars
-static void copy_utf8_prefix(const char* src, size_t max_chars, char* dst, size_t dst_size)
-{
-    size_t chars = 0;
-    size_t i = 0;
-    while (src[i] != '\0' && (i + 1) < dst_size)
-    {
-        uint8_t b = static_cast<uint8_t>(src[i]);
-        if ((b & 0xC0) != 0x80)
-        {
-            if (chars >= max_chars) break;
-            chars++;
-        }
-        dst[i] = src[i];
-        i++;
-    }
-    //roll back if a multi-byte character was cut mid-sequence
-    while (i > 0 && (static_cast<uint8_t>(dst[i - 1]) & 0xC0) == 0x80)
-    {
-        i--;
-    }
-    if (i > 0 && (static_cast<uint8_t>(dst[i - 1]) & 0x80) != 0)
-    {
-        //drop dangling utf-8 lead byte
-        uint8_t lead = static_cast<uint8_t>(dst[i - 1]);
-        size_t need = ((lead & 0xE0) == 0xC0) ? 2 : (((lead & 0xF0) == 0xE0) ? 3 : 4);
-        if (need > 1) i--;
-    }
-    dst[i] = '\0';
-}
 
 //word-wrap utf-8 text into fixed line buffers
 static size_t wrap_utf8_lines(const char* src, size_t max_chars, char out[][104], size_t max_lines)
@@ -1564,10 +1489,10 @@ static int draw_wrapped_block_spr(TFT_eSprite& spr, const char* text, int y, uin
 
     for (size_t i = 0; i < n; i++)
     {
-        if (y >= 192) break;
+        if (y >= 110) break;
         if (y + line_h > 0)
         {
-            spr.setCursor(6, y);
+            spr.setCursor(4, y);
             spr.print(lines[i]);
         }
         y += line_h;
@@ -1628,85 +1553,17 @@ void request_lyrics_for_current_track()
     }
 }
 
-//draw top header bar with truncated title and playback timer
-static void draw_lyrics_header(bool force_title)
-{
-    uint32_t cur_ver = track_version;
-    uint32_t sec = get_playback_pos_ms() / 1000;
-
-    if (!force_title && lyrics_header_track_ver == cur_ver && sec == lyrics_last_timer_sec)
-    {
-        return;
-    }
-
-    char t_buf[256] = "";
-    if (xSemaphoreTake(mutex, 0) == pdTRUE)
-    {
-        strncpy(t_buf, trackInfo.title, sizeof(t_buf) - 1);
-        xSemaphoreGive(mutex);
-    }
-    char short_title[48];
-    copy_utf8_prefix(t_buf[0] ? t_buf : "No track", 15, short_title, sizeof(short_title));
-
-    uint32_t mm = sec / 60;
-    uint32_t ss = sec % 60;
-    char tstr[12];
-    snprintf(tstr, sizeof(tstr), "%02lu:%02lu",
-             static_cast<unsigned long>(mm), static_cast<unsigned long>(ss));
-
-    header_spr.fillSprite(TFT_BLACK);
-    header_spr.setTextFont(1);
-    header_spr.setTextSize(2);
-
-    header_spr.setTextColor(TFT_CYAN);
-    header_spr.setCursor(2, 8);
-    header_spr.print(short_title);
-
-    header_spr.setTextColor(cyberpunkPink);
-    header_spr.setCursor(196, 8);
-    header_spr.print(tstr);
-
-    header_spr.pushSprite(58, 8);
-
-    lyrics_header_track_ver = cur_ver;
-    lyrics_last_timer_sec = sec;
-}
-
-void open_lyrics_screen()
-{
-    uint32_t cur_ver = track_version;
-    bool need_req = false;
-    if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, portMAX_DELAY) == pdTRUE)
-    {
-        if (lyrics_track_version != cur_ver || lyrics_state == LYR_IDLE || lyrics_state == LYR_ERROR)
-        {
-            need_req = true;
-        }
-        lyrics_dirty = true;
-        xSemaphoreGive(lyrics_mutex);
-    }
-
-    lyrics_pending_reload = false;
-    lyrics_seen_track_ver = cur_ver;
-    lyrics_last_drawn_idx = -2;
-    lyrics_last_timer_sec = 0xFFFFFFFF;
-
-    current_screen = SCREEN_LYRICS;
-    draw_screen(SCREEN_LYRICS);
-
-    if (need_req)
-    {
-        request_lyrics_for_current_track();
-    }
-}
-
 void draw_screen(int screen_id)
 {
     tft.fillScreen(TFT_BLACK);
-    if(screen_id == SCREEN_PANEL)
+    if(screen_id == SCREEN_MAIN)
     {
+        btn_settings->draw();
+        tft.drawFastHLine(8, 48, 304, 0x2104);
+
+        //unified bottom transport & volume dock
+        tft.drawRoundRect(8, 188, 304, 46, 8, 0x2104);
         volume_minus->draw();
-        volume_plus->draw();
         prev->draw();
         if(is_playing)
         {
@@ -1718,188 +1575,62 @@ void draw_screen(int screen_id)
         }
         play->draw();
         skip->draw();
-        btn_settings->draw();
+        volume_plus->draw();
+
+        //force immediate refresh of dynamic widgets
+        title_check = "null";
+        volume_upd = -1.0f;
+        is_playing_upd = !is_playing;
+        main_last_timer_sec = 0xFFFFFFFF;
+
+        if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            lyrics_dirty = true;
+            xSemaphoreGive(lyrics_mutex);
+        }
     }
     else if(screen_id == SCREEN_SETTINGS)
     {
         btn_back->draw();
+        tft.setTextFont(1);
+        tft.setTextSize(2);
+        tft.setTextColor(TFT_CYAN);
+        tft.setCursor(64, 16);
+        tft.print("SETTINGS");
+        tft.drawFastHLine(8, 46, 304, 0x2104);
+
         btn_adp_eq->draw();
-        btn_brg->draw();
-        auto_con->draw();
         btn_xtreme->draw();
+        btn_brg->draw();
         btn_ambient->draw();
-    }
-    else if(screen_id == SCREEN_LYRICS)
-    {
-        btn_back->draw();
-        tft.drawFastHLine(0, 46, 320, TFT_DARKGREY);
-        draw_lyrics_header(true);
+        auto_con->draw();
+
+        //telemetry card for battery voltage and bass eq
+        tft.drawRoundRect(216, 56, 96, 142, 6, 0x2104);
+        tft.setTextSize(1);
+        tft.setTextColor(0x7BEF);
+        tft.setCursor(226, 68);
+        tft.print("BATTERY");
+        tft.drawFastHLine(226, 114, 76, 0x2104);
+        tft.setCursor(226, 126);
+        tft.print("BASS EQ");
+
+        voltage_upd = -1.0f;
+        bass_level_upd = -999;
     }
 }
 
-//main playback control screen
-void panel_screen()
+//main unified player screen (track info + synced lyrics + transport/volume dock)
+void main_screen()
 {
-    //auto-return to lyrics screen after 10s of inactivity
-    if(millis() - return_to_lyrics >= 10000)
-    {
-        tft.fillScreen(TFT_BLACK);
-        current_screen = SCREEN_LYRICS;
-        draw_screen(SCREEN_LYRICS);
-    }
-
-    static unsigned long last_mq_ms = 0;
     unsigned long now = millis();
-    if (now - last_mq_ms >= 16)
-    {
-        last_mq_ms = now;
-        if (step_marquee(title_mq, title_spr, title_check, 3, TFT_CYAN, 1, now))
-        {
-            title_spr.pushSprite(0, 4);
-        }
-        if (step_marquee(artist_mq, artist_spr, artist_check, 2, cyberpunkPink, 1, now))
-        {
-            artist_spr.pushSprite(0, 34);
-        }
-    }
 
-    if(millis() - dispUpd >= 200)
-    {
-        if(xSemaphoreTake(mutex, 0) == pdTRUE)
-        {
-            title = trackInfo.title;
-            artist = trackInfo.artist;
-            xSemaphoreGive(mutex);
-        }
-
-        if (title_check != title || artist_check != artist)
-        {
-            init_marquee(title_mq, title_spr, title, 3, TFT_CYAN, 1);
-            title_spr.pushSprite(0, 4);
-
-            init_marquee(artist_mq, artist_spr, artist, 2, cyberpunkPink, 1);
-            artist_spr.pushSprite(0, 34);
-
-            title_check = title;
-            artist_check = artist;
-        }
-
-        //volume percentage indicator
-        if(volume_upd != volume)
-        {
-            volume_pct = static_cast<short>(round(volume * 100 / 127));
-            tft.setCursor(97, 160);
-            tft.setTextSize(2);
-            tft.setTextColor(TFT_CYAN);
-            tft.fillRect(97, 160, 48, 16, TFT_BLACK);
-            tft.print(volume_pct);
-            tft.print("%");
-            adaptive_eq();
-            vol_set = true;
-
-            volume_upd = volume;
-        }
-
-        //bass eq indicator
-        if(bass_level_upd != bass_level)
-        {
-            tft.setCursor(150, 160);
-            tft.setTextSize(2);
-            tft.setTextColor(TFT_CYAN);
-            tft.fillRect(150, 160, 60, 16, TFT_BLACK);
-            tft.print(bass_level);
-            tft.print("%");
-
-            bass_level_upd = bass_level;
-        }
-
-        //system uptime counter
-        hours = millis() / 1000 / 3600;
-        minutes = millis() / 1000 / 60 - hours * 60;
-        if(minutesDet != minutes)
-        {
-            tft.setTextSize(2);
-            tft.fillRect(238, 160, 72, 16, TFT_BLACK);
-            tft.setTextColor(cyberpunkPink);
-
-            if(hours < 100) tft.setCursor(250, 160);
-            else tft.setCursor(238, 160);
-
-            if(hours < 10) tft.print(0);
-            tft.print(hours);
-            tft.print(":");
-            if(minutes < 10) tft.print(0);
-            tft.print(minutes);
-
-            minutesDet = minutes;
-        }
-
-        //battery voltage readout
-        if(fabs(voltage - voltage_upd) > 0.1)
-        {
-            tft.fillRect(5, 160, 72, 16, TFT_BLACK);
-            tft.setCursor(5, 160);
-            tft.setTextSize(2);
-            tft.setTextColor(TFT_GREEN);
-            tft.print(voltage);
-            tft.print("V");
-
-            voltage_upd = voltage;
-        }
-
-        if(DEBUG)
-        {
-            if(ts.touched())
-            {
-                p = ts.getPoint();
-                Serial.print("x: ");
-                Serial.println(p.x);
-                Serial.print("y: ");
-                Serial.println(p.y);
-                Serial.print("z: ");
-                Serial.println(p.z);
-            }
-        }
-
-        //sync play/pause icon state
-        if(is_playing_upd != is_playing)
-        {
-            if(is_playing)
-            {
-                play->play_draw = true;
-                play->draw();
-                is_playing_upd = is_playing;
-            }
-            else
-            {
-                play->pause_draw = true;
-                play->draw();
-                is_playing_upd = is_playing;
-            }
-        }
-
-        dispUpd = millis();
-    }
-
-    //tap title area to open lyrics screen
-    if(touched && !title_was_touched)
-    {
-        using std::clamp;
-        short tx = static_cast<short>(clamp((p.x - 250) * 320 / 3600, 0, 320));
-        short ty = static_cast<short>(clamp((p.y - 300) * 240 / 3200, 0, 240));
-        if(tx >= 0 && tx <= 240 && ty >= 0 && ty <= 60)
-        {
-            title_was_touched = true;
-            open_lyrics_screen();
-            return;
-        }
-    }
-    title_was_touched = touched;
-
+    //handle touch controls first for responsive UI
     if(btn_settings->update(&p, touched))
     {
         current_screen = SCREEN_SETTINGS;
         draw_screen(current_screen);
+        return;
     }
 
     if(volume_minus->update(&p, touched))
@@ -1907,13 +1638,12 @@ void panel_screen()
         if(volume >= 12.7) volume -= 12.7;
         else volume = 0;
         a2dp_sink->set_volume(volume);
-        vTaskDelay(200 / portTICK_PERIOD_MS);
     }
 
     if(volume_plus->update(&p, touched))
     {
         if(volume <= 127) volume += 12.7;
-        if(volume > 127) volume = volume - (volume - 127);
+        if(volume > 127) volume = 127;
         a2dp_sink->set_volume(volume);
     }
 
@@ -1940,26 +1670,363 @@ void panel_screen()
     {
         a2dp_sink->next();
     }
+
+    //step combined artist - title marquee scrolling
+    static unsigned long last_mq_ms = 0;
+    if (now - last_mq_ms >= 16)
+    {
+        last_mq_ms = now;
+        if (step_marquee(title_mq, title_spr, title_check, 2, TFT_CYAN, 2, now))
+        {
+            title_spr.pushSprite(8, 15);
+        }
+    }
+
+    //periodic metadata, volume bar, timer & play/pause icon sync
+    if(now - dispUpd >= 200)
+    {
+        if(xSemaphoreTake(mutex, 0) == pdTRUE)
+        {
+            title = trackInfo.title;
+            artist = trackInfo.artist;
+            xSemaphoreGive(mutex);
+        }
+
+        String track_line;
+        if (artist.length() > 0 && title.length() > 0)
+        {
+            track_line = artist + " - " + title;
+        }
+        else if (title.length() > 0)
+        {
+            track_line = title;
+        }
+        else
+        {
+            track_line = artist;
+        }
+
+        if (title_check != track_line)
+        {
+            init_marquee(title_mq, title_spr, track_line, 2, TFT_CYAN, 2);
+            title_spr.pushSprite(8, 15);
+            title_check = track_line;
+        }
+
+        //volume bar and percentage in status strip
+        if(volume_upd != volume)
+        {
+            volume_pct = static_cast<short>(round(volume * 100 / 127));
+            tft.fillRect(58, 177, 186, 4, 0x18E3);
+            int fill_w = (186 * volume_pct) / 100;
+            if (fill_w > 0)
+            {
+                tft.fillRect(58, 177, fill_w, 4, TFT_CYAN);
+            }
+
+            tft.fillRect(250, 174, 62, 10, TFT_BLACK);
+            tft.setTextFont(1);
+            tft.setTextSize(1);
+            tft.setTextColor(TFT_CYAN);
+            tft.setCursor(252, 175);
+            tft.printf("VOL %3d%%", volume_pct);
+
+            adaptive_eq();
+            vol_set = true;
+            volume_upd = volume;
+        }
+
+        //playback timer in status strip
+        uint32_t sec = get_playback_pos_ms() / 1000;
+        if (sec != main_last_timer_sec)
+        {
+            uint32_t mm = sec / 60;
+            uint32_t ss = sec % 60;
+            tft.fillRect(10, 174, 42, 10, TFT_BLACK);
+            tft.setTextFont(1);
+            tft.setTextSize(1);
+            tft.setTextColor(cyberpunkPink);
+            tft.setCursor(10, 175);
+            tft.printf("%02lu:%02lu", static_cast<unsigned long>(mm), static_cast<unsigned long>(ss));
+            main_last_timer_sec = sec;
+        }
+
+        //sync play/pause icon state
+        if(is_playing_upd != is_playing)
+        {
+            if(is_playing)
+            {
+                play->play_draw = true;
+                play->draw();
+            }
+            else
+            {
+                play->pause_draw = true;
+                play->draw();
+            }
+            is_playing_upd = is_playing;
+        }
+
+        dispUpd = now;
+    }
+
+    //debounce track change before requesting new lyrics
+    uint32_t cur_ver = track_version;
+    if (cur_ver != lyrics_seen_track_ver)
+    {
+        lyrics_seen_track_ver = cur_ver;
+        lyrics_pending_reload = true;
+        lyrics_pending_reload_at = now;
+        if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            lyrics_count = 0;
+            lyrics_pool_used = 0;
+            lyrics_state = LYR_LOADING;
+            lyrics_dirty = true;
+            xSemaphoreGive(lyrics_mutex);
+        }
+    }
+
+    if (lyrics_pending_reload && (now - lyrics_pending_reload_at >= 400))
+    {
+        lyrics_pending_reload = false;
+        request_lyrics_for_current_track();
+    }
+
+    //synced lyrics animation & rendering
+    static unsigned long last_frame_ms = 0;
+    unsigned long elapsed_ms = now - last_frame_ms;
+    if (elapsed_ms < 5)
+    {
+        vTaskDelay(1);
+        return;
+    }
+    float dt = elapsed_ms / 1000.0f;
+    if (dt > 0.05f) dt = 0.05f;
+    last_frame_ms = now;
+
+    static LyricsState state_snap = LYR_IDLE;
+    static int active_idx = -1;
+    static char prev_line[200] = "";
+    static char cur_line[200] = "";
+    static char next1_line[200] = "";
+    static char next2_line[200] = "";
+    static char err_snap[48] = "";
+    static float scroll_offset_px = 0.0f;
+
+    uint32_t pos_ms = get_playback_pos_ms();
+    bool need_redraw = false;
+    int prev_drawn_idx = lyrics_last_drawn_idx;
+
+    if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, 0) == pdTRUE)
+    {
+        state_snap = lyrics_state;
+        int new_idx = -1;
+
+        if (state_snap == LYR_READY && lyrics_count > 0)
+        {
+            for (size_t i = 0; i < lyrics_count; i++)
+            {
+                if (lyrics_lines[i].ms <= pos_ms)
+                {
+                    new_idx = static_cast<int>(i);
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+
+        if (lyrics_dirty || (state_snap == LYR_READY && new_idx != lyrics_last_drawn_idx))
+        {
+            need_redraw = true;
+            lyrics_dirty = false;
+            active_idx = new_idx;
+            lyrics_last_drawn_idx = active_idx;
+
+            prev_line[0] = '\0';
+            cur_line[0] = '\0';
+            next1_line[0] = '\0';
+            next2_line[0] = '\0';
+
+            if (state_snap == LYR_READY)
+            {
+                if (active_idx - 1 >= 0)
+                {
+                    strncpy(prev_line, lyrics_pool + lyrics_lines[active_idx - 1].offset, sizeof(prev_line) - 1);
+                }
+                if (active_idx >= 0)
+                {
+                    strncpy(cur_line, lyrics_pool + lyrics_lines[active_idx].offset, sizeof(cur_line) - 1);
+                }
+                if (active_idx + 1 < static_cast<int>(lyrics_count))
+                {
+                    strncpy(next1_line, lyrics_pool + lyrics_lines[active_idx + 1].offset, sizeof(next1_line) - 1);
+                }
+                if (active_idx + 2 < static_cast<int>(lyrics_count))
+                {
+                    strncpy(next2_line, lyrics_pool + lyrics_lines[active_idx + 2].offset, sizeof(next2_line) - 1);
+                }
+            }
+            else if (state_snap == LYR_ERROR)
+            {
+                strncpy(err_snap, lyrics_err_msg, sizeof(err_snap) - 1);
+            }
+        }
+        xSemaphoreGive(lyrics_mutex);
+    }
+
+    if (need_redraw)
+    {
+        if (state_snap == LYR_READY && prev_drawn_idx >= 0 && active_idx == prev_drawn_idx + 1)
+        {
+            scroll_offset_px = 26.0f;
+        }
+        else
+        {
+            scroll_offset_px = 0.0f;
+        }
+    }
+    else if (scroll_offset_px <= 0.0f)
+    {
+        vTaskDelay(5 / portTICK_PERIOD_MS);
+        return;
+    }
+
+    if (scroll_offset_px > 0.0f)
+    {
+        //fps-independent exponential decay
+        scroll_offset_px *= expf(-18.0f * dt);
+        if (scroll_offset_px < 0.4f)
+        {
+            scroll_offset_px = 0.0f;
+        }
+    }
+
+    lyrics_spr.fillSprite(TFT_BLACK);
+    lyrics_spr.setTextFont(1);
+    lyrics_spr.setTextDatum(TL_DATUM);
+
+    if (state_snap == LYR_LOADING)
+    {
+        lyrics_spr.setTextSize(2);
+        lyrics_spr.setTextColor(0xBDF7);
+        lyrics_spr.setCursor(52, 48);
+        lyrics_spr.print("Loading lyrics...");
+        lyrics_spr.pushSprite(8, 58);
+        vTaskDelay(5 / portTICK_PERIOD_MS);
+        return;
+    }
+    if (state_snap == LYR_NONE || state_snap == LYR_IDLE)
+    {
+        lyrics_spr.setTextSize(2);
+        lyrics_spr.setTextColor(0x6B4D);
+        lyrics_spr.setCursor(56, 48);
+        lyrics_spr.print("No synced lyrics");
+        lyrics_spr.pushSprite(8, 58);
+        vTaskDelay(5 / portTICK_PERIOD_MS);
+        return;
+    }
+    if (state_snap == LYR_ERROR)
+    {
+        lyrics_spr.setTextSize(2);
+        lyrics_spr.setTextColor(cyberpunkPink);
+        lyrics_spr.setCursor(16, 48);
+        lyrics_spr.print("Err: ");
+        lyrics_spr.print(err_snap);
+        lyrics_spr.pushSprite(8, 58);
+        vTaskDelay(5 / portTICK_PERIOD_MS);
+        return;
+    }
+
+    int y = 4 + static_cast<int>(roundf(scroll_offset_px));
+
+    if (prev_line[0] != '\0')
+    {
+        y = draw_wrapped_block_spr(lyrics_spr, prev_line, y, 1, 0x6B4D, 48, 1, 11);
+        y += 4;
+    }
+
+    if (active_idx < 0)
+    {
+        lyrics_spr.setTextSize(2);
+        lyrics_spr.setTextColor(TFT_WHITE);
+        if (y + 20 > 0 && y < 110)
+        {
+            lyrics_spr.setCursor(4, y);
+            lyrics_spr.print("...");
+        }
+        y += 24;
+    }
+    else if (cur_line[0] == '\0')
+    {
+        lyrics_spr.setTextSize(2);
+        lyrics_spr.setTextColor(TFT_WHITE);
+        if (y + 20 > 0 && y < 110)
+        {
+            lyrics_spr.setCursor(4, y);
+            lyrics_spr.print("~ ~ ~");
+        }
+        y += 24;
+    }
+    else
+    {
+        y = draw_wrapped_block_spr(lyrics_spr, cur_line, y, 2, TFT_WHITE, 24, 2, 20);
+        y += 6;
+    }
+
+    if (next1_line[0] != '\0' && y < 110)
+    {
+        y = draw_wrapped_block_spr(lyrics_spr, next1_line, y, 2, 0xBDF7, 24, 2, 20);
+        y += 4;
+    }
+
+    if (next2_line[0] != '\0' && y < 110)
+    {
+        draw_wrapped_block_spr(lyrics_spr, next2_line, y, 1, 0x6B4D, 48, 1, 11);
+    }
+
+    lyrics_spr.pushSprite(8, 58);
+    vTaskDelay(scroll_offset_px > 0.0f ? 1 : (5 / portTICK_PERIOD_MS));
 }
 
-//settings configuration screen
+//settings configuration screen with battery voltage and bass eq telemetry
 void settings_screen()
 {
     if(btn_back->update(&p, touched))
     {
-        current_screen = SCREEN_PANEL;
+        current_screen = SCREEN_MAIN;
         draw_screen(current_screen);
-        title_was_touched = true;
+        return;
+    }
 
-        return_to_lyrics = millis();
+    if(millis() - dispUpd >= 200)
+    {
+        if(fabs(voltage - voltage_upd) > 0.1f)
+        {
+            uint16_t v_col = (voltage >= 11.5f) ? TFT_GREEN : ((voltage >= 9.5f) ? TFT_YELLOW : TFT_RED);
+            tft.fillRect(222, 84, 84, 20, TFT_BLACK);
+            tft.setTextFont(1);
+            tft.setTextSize(2);
+            tft.setTextColor(v_col);
+            tft.setCursor(226, 86);
+            tft.printf("%.1fV", voltage);
+            voltage_upd = voltage;
+        }
 
-        //force immediate redraw of panel indicators
-        title_check = "null";
-        artist_check = "null";
-        volume_upd = 0;
-        bass_level_upd = 0;
-        minutesDet = 0;
-        voltage_upd = 0.0f;
+        if(bass_level_upd != bass_level)
+        {
+            tft.fillRect(222, 142, 84, 20, TFT_BLACK);
+            tft.setTextFont(1);
+            tft.setTextSize(2);
+            tft.setTextColor(TFT_CYAN);
+            tft.setCursor(226, 144);
+            tft.printf("%+d%%", bass_level);
+            bass_level_upd = bass_level;
+        }
+
+        dispUpd = millis();
     }
 
     if(btn_brg->update(&p, touched))
@@ -2005,267 +2072,6 @@ void settings_screen()
         auto_conn_button = switch_auto_conn;
         prefs.putBool("auto_conn", auto_conn_button);
     }
-}
-
-//synced lyrics screen with smooth vertical scroll animation
-void lyrics_screen()
-{
-    if (btn_back->update(&p, touched))
-    {
-        current_screen = SCREEN_PANEL;
-        draw_screen(current_screen);
-        title_was_touched = true;
-
-        return_to_lyrics = millis();
-
-        title_check = "null";
-        artist_check = "null";
-        volume_upd = 0;
-        bass_level_upd = 0;
-        minutesDet = 0;
-        voltage_upd = 0.0f;
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-
-    //debounce track change before requesting new lyrics
-    uint32_t cur_ver = track_version;
-    if (cur_ver != lyrics_seen_track_ver)
-    {
-        lyrics_seen_track_ver = cur_ver;
-        lyrics_pending_reload = true;
-        lyrics_pending_reload_at = millis();
-        if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, portMAX_DELAY) == pdTRUE)
-        {
-            lyrics_count = 0;
-            lyrics_pool_used = 0;
-            lyrics_state = LYR_LOADING;
-            lyrics_dirty = true;
-            xSemaphoreGive(lyrics_mutex);
-        }
-    }
-
-    if (lyrics_pending_reload && (millis() - lyrics_pending_reload_at >= 400))
-    {
-        lyrics_pending_reload = false;
-        request_lyrics_for_current_track();
-    }
-
-    draw_lyrics_header(false);
-
-    static unsigned long last_frame_ms = 0;
-    unsigned long now = millis();
-    unsigned long elapsed_ms = now - last_frame_ms;
-    if (elapsed_ms < 5)
-    {
-        vTaskDelay(1);
-        return;
-    }
-    float dt = elapsed_ms / 1000.0f;
-    if (dt > 0.05f) dt = 0.05f;
-    last_frame_ms = now;
-
-    static LyricsState state_snap = LYR_IDLE;
-    static int active_idx = -1;
-    static char prev_line[200] = "";
-    static char cur_line[200] = "";
-    static char next1_line[200] = "";
-    static char next2_line[200] = "";
-    static char next3_line[200] = "";
-    static char err_snap[48] = "";
-    static float scroll_offset_px = 0.0f;
-
-    uint32_t pos_ms = get_playback_pos_ms();
-    bool need_redraw = false;
-    int prev_drawn_idx = lyrics_last_drawn_idx;
-
-    if (lyrics_mutex && xSemaphoreTake(lyrics_mutex, 0) == pdTRUE)
-    {
-        state_snap = lyrics_state;
-        int new_idx = -1;
-
-        if (state_snap == LYR_READY && lyrics_count > 0)
-        {
-            for (size_t i = 0; i < lyrics_count; i++)
-            {
-                if (lyrics_lines[i].ms <= pos_ms)
-                {
-                    new_idx = static_cast<int>(i);
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-
-        if (lyrics_dirty || (state_snap == LYR_READY && new_idx != lyrics_last_drawn_idx))
-        {
-            need_redraw = true;
-            lyrics_dirty = false;
-            active_idx = new_idx;
-            lyrics_last_drawn_idx = active_idx;
-
-            prev_line[0] = '\0';
-            cur_line[0] = '\0';
-            next1_line[0] = '\0';
-            next2_line[0] = '\0';
-            next3_line[0] = '\0';
-
-            if (state_snap == LYR_READY)
-            {
-                if (active_idx - 1 >= 0)
-                {
-                    strncpy(prev_line, lyrics_pool + lyrics_lines[active_idx - 1].offset, sizeof(prev_line) - 1);
-                }
-                if (active_idx >= 0)
-                {
-                    strncpy(cur_line, lyrics_pool + lyrics_lines[active_idx].offset, sizeof(cur_line) - 1);
-                }
-                if (active_idx + 1 < static_cast<int>(lyrics_count))
-                {
-                    strncpy(next1_line, lyrics_pool + lyrics_lines[active_idx + 1].offset, sizeof(next1_line) - 1);
-                }
-                if (active_idx + 2 < static_cast<int>(lyrics_count))
-                {
-                    strncpy(next2_line, lyrics_pool + lyrics_lines[active_idx + 2].offset, sizeof(next2_line) - 1);
-                }
-                if (active_idx + 3 < static_cast<int>(lyrics_count))
-                {
-                    strncpy(next3_line, lyrics_pool + lyrics_lines[active_idx + 3].offset, sizeof(next3_line) - 1);
-                }
-            }
-            else if (state_snap == LYR_ERROR)
-            {
-                strncpy(err_snap, lyrics_err_msg, sizeof(err_snap) - 1);
-            }
-        }
-        xSemaphoreGive(lyrics_mutex);
-    }
-
-    if (need_redraw)
-    {
-        if (state_snap == LYR_READY && prev_drawn_idx >= 0 && active_idx == prev_drawn_idx + 1)
-        {
-            scroll_offset_px = 26.0f;
-        }
-        else
-        {
-            scroll_offset_px = 0.0f;
-        }
-    }
-    else if (scroll_offset_px <= 0.0f)
-    {
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-
-    if (scroll_offset_px > 0.0f)
-    {
-        //fps-independent exponential decay
-        scroll_offset_px *= expf(-18.0f * dt);
-        if (scroll_offset_px < 0.4f)
-        {
-            scroll_offset_px = 0.0f;
-        }
-    }
-
-    lyrics_spr.fillSprite(TFT_BLACK);
-    lyrics_spr.setTextFont(1);
-    lyrics_spr.setTextDatum(TL_DATUM);
-
-    if (state_snap == LYR_LOADING)
-    {
-        lyrics_spr.setTextSize(2);
-        lyrics_spr.setTextColor(TFT_CYAN);
-        lyrics_spr.setCursor(60, 76);
-        lyrics_spr.print("Loading lyrics...");
-        lyrics_spr.pushSprite(6, 50);
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-    if (state_snap == LYR_NONE)
-    {
-        lyrics_spr.setTextSize(2);
-        lyrics_spr.setTextColor(TFT_CYAN);
-        lyrics_spr.setCursor(64, 76);
-        lyrics_spr.print("No synced lyrics");
-        lyrics_spr.pushSprite(6, 50);
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-    if (state_snap == LYR_ERROR)
-    {
-        lyrics_spr.setTextSize(2);
-        lyrics_spr.setTextColor(cyberpunkPink);
-        lyrics_spr.setCursor(20, 76);
-        lyrics_spr.print("Err: ");
-        lyrics_spr.print(err_snap);
-        lyrics_spr.pushSprite(6, 50);
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-    if (state_snap != LYR_READY)
-    {
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-        return;
-    }
-
-    int y = 6 + static_cast<int>(roundf(scroll_offset_px));
-
-    if (prev_line[0] != '\0')
-    {
-        y = draw_wrapped_block_spr(lyrics_spr, prev_line, y, 1, 0x7BEF, 46, 2, 11);
-        y += 6;
-    }
-
-    if (active_idx < 0)
-    {
-        lyrics_spr.setTextSize(2);
-        lyrics_spr.setTextColor(cyberpunkPink);
-        if (y + 20 > 0 && y < 192)
-        {
-            lyrics_spr.setCursor(6, y);
-            lyrics_spr.print("...");
-        }
-        y += 26;
-    }
-    else if (cur_line[0] == '\0')
-    {
-        lyrics_spr.setTextSize(2);
-        lyrics_spr.setTextColor(cyberpunkPink);
-        if (y + 20 > 0 && y < 192)
-        {
-            lyrics_spr.setCursor(6, y);
-            lyrics_spr.print("~ ~ ~");
-        }
-        y += 26;
-    }
-    else
-    {
-        y = draw_wrapped_block_spr(lyrics_spr, cur_line, y, 2, cyberpunkPink, 25, 3, 20);
-        y += 8;
-    }
-
-    if (next1_line[0] != '\0' && y < 192)
-    {
-        y = draw_wrapped_block_spr(lyrics_spr, next1_line, y, 2, TFT_CYAN, 25, 2, 20);
-        y += 6;
-    }
-
-    if (next2_line[0] != '\0' && y < 192)
-    {
-        y = draw_wrapped_block_spr(lyrics_spr, next2_line, y, 1, 0x04D3, 46, 2, 11);
-        y += 6;
-    }
-
-    if (next3_line[0] != '\0' && y < 192)
-    {
-        draw_wrapped_block_spr(lyrics_spr, next3_line, y, 1, 0x04D3, 46, 1, 11);
-    }
-
-    lyrics_spr.pushSprite(6, 50);
-    vTaskDelay(scroll_offset_px > 0.0f ? 1 : (5 / portTICK_PERIOD_MS));
 }
 
 //send tagged single-line message to esp32-c3
@@ -2399,7 +2205,7 @@ void init_marquee(Marquee& mq, TFT_eSprite& spr, const String& text, uint8_t siz
     mq.phase = 0;
     mq.phase_ms = millis();
     mq.last_step_ms = mq.phase_ms;
-    mq.active = (mq.text_w > 236);
+    mq.active = (mq.text_w > spr.width() - 4);
 
     spr.fillSprite(TFT_BLACK);
     spr.setTextColor(color);
@@ -2447,7 +2253,7 @@ bool step_marquee(Marquee& mq, TFT_eSprite& spr, const String& text, uint8_t siz
     spr.setCursor(x, y_off);
     spr.print(text);
 
-    if (x + mq.text_w + gap_px < 240)
+    if (x + mq.text_w + gap_px < spr.width())
     {
         spr.setCursor(x + mq.text_w + gap_px, y_off);
         spr.print(text);
