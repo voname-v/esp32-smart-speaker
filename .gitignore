@@ -6,3 +6,4 @@ include/secrets.h
 **/secrets.h
 log.txt
 .clangd
+managed_components/
