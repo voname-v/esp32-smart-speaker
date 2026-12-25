@@ -5,6 +5,14 @@ Custom Bluetooth smart speaker built around a dual-MCU architecture (**ESP32-WRO
 > [!NOTE]
 > **Power Design:** This speaker is **externally powered (no battery)** via a USB-PD trigger (up to 15V, with automatic fallback to 12V on PSUs without 15V support). Battery protection/charging logic is **not** implemented in firmware.
 
+## Demo
+
+![Live Demo — Synced Lyrics & Ambient LEDs](assets/demo.gif)
+
+| Speaker Enclosure & Drivers | Touchscreen Main UI |
+| :---: | :---: |
+| ![Speaker Enclosure](assets/PXL_20261225_075635796.jpg) | ![Touchscreen UI](assets/PXL_20261225_083225879.jpg) |
+
 ## Architecture
 
 - **Main MCU (`wrover/`) — ESP32-WROVER-IE:** Handles Bluetooth A2DP sink, AVRCP metadata & playback sync, I2S audio pipeline (3-band EQ, dynamic loudness, software SFX), TFT display & touch UI on Core 1, INA219 voltage monitoring, and WS2812B LED animations.
