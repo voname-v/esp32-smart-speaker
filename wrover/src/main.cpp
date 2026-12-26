@@ -1944,7 +1944,7 @@ void main_screen()
 
     if (prev_line[0] != '\0')
     {
-        y = draw_wrapped_block_spr(lyrics_spr, prev_line, y, 1, 0x6B4D, 48, 1, 11);
+        y = draw_wrapped_block_spr(lyrics_spr, prev_line, y, 1, 0x6B4D, 48, 2, 11);
         y += 4;
     }
 
@@ -1972,19 +1972,19 @@ void main_screen()
     }
     else
     {
-        y = draw_wrapped_block_spr(lyrics_spr, cur_line, y, 2, TFT_WHITE, 24, 2, 20);
+        y = draw_wrapped_block_spr(lyrics_spr, cur_line, y, 2, TFT_WHITE, 24, 4, 20);
         y += 6;
     }
 
     if (next1_line[0] != '\0' && y < 110)
     {
-        y = draw_wrapped_block_spr(lyrics_spr, next1_line, y, 2, 0xBDF7, 24, 2, 20);
+        y = draw_wrapped_block_spr(lyrics_spr, next1_line, y, 2, 0xBDF7, 24, 3, 20);
         y += 4;
     }
 
     if (next2_line[0] != '\0' && y < 110)
     {
-        draw_wrapped_block_spr(lyrics_spr, next2_line, y, 1, 0x6B4D, 48, 1, 11);
+        draw_wrapped_block_spr(lyrics_spr, next2_line, y, 1, 0x6B4D, 48, 2, 11);
     }
 
     lyrics_spr.pushSprite(8, 58);
